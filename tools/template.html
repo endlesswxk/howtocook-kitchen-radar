@@ -1,0 +1,551 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>厨房装备雷达 · HowToCook 调料与厨具统计</title>
+<meta name="description" content="统计 HowToCook 全部菜谱里出现的调料与厨具，以及各自的使用频次。">
+<style>
+  :root{
+    --bg:#0e1116; --panel:#161c23; --panel-2:#1c242d; --line:#26313c;
+    --text:#e7eef6; --muted:#8da0b3; --dim:#61707f;
+    --season:#ff8a4c; --tool:#49c3ff; --ok:#4ade80;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{margin:0;background:var(--bg);color:var(--text);
+    font:15px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;}
+  a{color:inherit}
+  .wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+
+  /* ---------- header ---------- */
+  header{padding:56px 0 28px;border-bottom:1px solid var(--line);
+    background:radial-gradient(900px 320px at 15% -30%,rgba(255,138,76,.16),transparent 60%),
+               radial-gradient(700px 300px at 85% -40%,rgba(73,195,255,.14),transparent 60%);}
+  .kicker{font-size:12px;letter-spacing:.18em;color:var(--dim);text-transform:uppercase}
+  h1{font-size:clamp(28px,5vw,44px);margin:10px 0 8px;letter-spacing:-.02em}
+  h1 span{color:var(--season)}
+  .sub{color:var(--muted);max-width:640px;margin:0}
+  .meta-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px;font-size:12px;color:var(--dim)}
+  .meta-row span{background:var(--panel);border:1px solid var(--line);padding:3px 9px;border-radius:999px}
+
+  /* ---------- nav ---------- */
+  nav{position:sticky;top:0;z-index:30;backdrop-filter:blur(10px);
+    background:rgba(14,17,22,.82);border-bottom:1px solid var(--line)}
+  nav .wrap{display:flex;gap:4px;overflow-x:auto;padding:0 20px}
+  nav a{padding:12px 12px;font-size:13px;color:var(--muted);text-decoration:none;white-space:nowrap;border-bottom:2px solid transparent}
+  nav a:hover{color:var(--text);border-bottom-color:var(--season)}
+
+  /* ---------- sections ---------- */
+  section{padding:52px 0 8px}
+  h2{font-size:22px;margin:0 0 6px;letter-spacing:-.01em}
+  .lead{color:var(--muted);margin:0 0 22px;max-width:720px}
+
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(152px,1fr));gap:12px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px 18px}
+  .card .n{font-size:30px;font-weight:650;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .card .l{color:var(--muted);font-size:13px}
+  .card .h{color:var(--dim);font-size:12px;margin-top:6px}
+
+  details.note{margin-top:16px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px 18px}
+  details.note summary{cursor:pointer;color:var(--muted);font-size:13px}
+  details.note ul{margin:10px 0 0;padding-left:18px;color:var(--muted);font-size:13px}
+  details.note code{background:var(--panel-2);padding:1px 5px;border-radius:5px;font-size:12px}
+
+  /* ---------- toolbar ---------- */
+  .toolbar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}
+  .seg{display:inline-flex;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:3px}
+  .seg button{background:none;border:0;color:var(--muted);font:inherit;font-size:12.5px;padding:5px 12px;border-radius:999px;cursor:pointer}
+  .seg button.on{background:var(--panel-2);color:var(--text)}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--line);
+    background:var(--panel);color:var(--muted);cursor:pointer;user-select:none}
+  .chip.on{color:#0e1116;background:var(--season);border-color:transparent;font-weight:600}
+  .chip.tool.on{background:var(--tool)}
+  .grow{flex:1}
+  input.search{background:var(--panel);border:1px solid var(--line);color:var(--text);
+    padding:7px 12px;border-radius:9px;font:inherit;font-size:13px;min-width:150px;outline:none}
+  input.search:focus{border-color:var(--season)}
+
+  /* ---------- rank rows ---------- */
+  .rank{display:flex;flex-direction:column;gap:2px}
+  .row{display:grid;grid-template-columns:32px minmax(118px,188px) minmax(60px,1fr) 96px;gap:10px;align-items:center;
+    padding:7px 10px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+  .row:hover{background:var(--panel);border-color:var(--line)}
+  .row .i{color:var(--dim);font-size:12px;font-variant-numeric:tabular-nums;text-align:right}
+  .row .nm{font-size:14px;display:flex;align-items:center;gap:6px;overflow:hidden}
+  .row .nm b{font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tag{font-size:10px;padding:1px 5px;border-radius:4px;background:var(--panel-2);color:var(--dim);white-space:nowrap}
+  .tag.b{color:var(--tool);border:1px solid rgba(73,195,255,.3);background:transparent}
+  .tag.p{color:var(--ok);border:1px solid rgba(74,222,128,.3);background:transparent}
+  .bar{height:9px;background:var(--panel-2);border-radius:99px;overflow:hidden}
+  .bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#ff6a2b,#ffb37a)}
+  .tool .bar i, .bar.t i{background:linear-gradient(90deg,#2b9bff,#8ad7ff)}
+  .row .v{font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:96px;white-space:nowrap;text-align:right}
+  .row .v b{color:var(--text);font-weight:600}
+
+  /* ---------- panels ---------- */
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+  .panel h3{margin:0 0 4px;font-size:16px}
+  .panel p.hint{margin:0 0 14px;color:var(--dim);font-size:13px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  @media(max-width:760px){.two{grid-template-columns:1fr}}
+
+  svg.curve{width:100%;height:auto;display:block}
+  .curve-tip{font-size:12px;color:var(--dim);margin-top:8px}
+
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+  th{color:var(--dim);font-weight:500;font-size:12px}
+  td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+  tr:hover td{background:rgba(255,255,255,.02)}
+
+  .dish-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .dish-list a{font-size:12.5px;padding:3px 9px;border-radius:7px;background:var(--panel-2);
+    color:var(--muted);text-decoration:none;border:1px solid var(--line)}
+  .dish-list a:hover{color:var(--text);border-color:var(--season)}
+
+  .split{display:grid;grid-template-columns:300px 1fr;gap:18px;align-items:start}
+  @media(max-width:820px){.split{grid-template-columns:1fr}}
+  .results{max-height:420px;overflow:auto}
+  .results button{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);
+    color:var(--text);font:inherit;font-size:13px;padding:8px 6px;cursor:pointer}
+  .results button:hover{background:var(--panel-2)}
+  .results button .c{color:var(--dim);font-size:11px;margin-left:6px}
+  .kv{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0 14px}
+  .kv span{font-size:12.5px;padding:3px 9px;border-radius:7px;background:var(--panel-2);border:1px solid var(--line);cursor:pointer}
+  .kv span.s{border-color:rgba(255,138,76,.35)}
+  .kv span.t{border-color:rgba(73,195,255,.35)}
+  .kv span:hover{background:#243040}
+  .muted{color:var(--muted)}
+  .dim{color:var(--dim)}
+  .hr{height:1px;background:var(--line);margin:18px 0}
+
+  footer{padding:40px 0 60px;color:var(--dim);font-size:12.5px;border-top:1px solid var(--line);margin-top:50px}
+  footer a{color:var(--muted)}
+  .toggle-all{font-size:12px;color:var(--muted);cursor:pointer;text-decoration:underline;background:none;border:0;font-family:inherit}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <div class="kicker">Derivative work · HowToCook</div>
+    <h1>厨房装备<span>雷达</span></h1>
+    <p class="sub">把 374 篇开源菜谱里出现的<strong>调料</strong>和<strong>厨具</strong>全部拆出来，数一数谁才是真正的常客。买什么、先买哪件，数据说了算。</p>
+    <div class="meta-row" id="metaRow"></div>
+  </div>
+</header>
+
+<nav>
+  <div class="wrap">
+    <a href="#overview">概览</a>
+    <a href="#seasonings">调料榜</a>
+    <a href="#tools">厨具榜</a>
+    <a href="#coverage">按需采购</a>
+    <a href="#pantry">对照官方清单</a>
+    <a href="#explorer">按菜查装备</a>
+  </div>
+</nav>
+
+<main class="wrap">
+
+  <section id="overview">
+    <h2>一眼看全</h2>
+    <p class="lead">统计口径：只看每篇菜谱的「必备原料和工具」和「计算」两节，一道菜同一样东西出现多次只算一次。</p>
+    <div class="cards" id="kpis"></div>
+
+    <details class="note">
+      <summary>口径与已知偏差（点开）</summary>
+      <ul>
+        <li><strong>基础装备默认不写</strong>：官方 <a href="https://howtocook.aiursoft.com/Tips/Detail/3" target="_blank" rel="noopener">《厨房准备》</a> 明确说燃气灶、炒锅、蒸锅、煮锅、电饭锅、食用油、菜刀、案板、碗筷勺漏勺这些「不会在原料和工具里提及」。所以它们的频次天然偏低，本页用 <span class="tag b">默认装备</span> 标记。</li>
+        <li><strong>别名归并</strong>：盐 / 食盐 / 食用盐 / 海盐 记为「盐」；生抽 / 味极鲜 / 头抽 记为「生抽」；蒜 / 大蒜 / 蒜末 / 蒜蓉 记为「大蒜」…… 归一表见仓库 <code>tools/lexicon.py</code>。</li>
+        <li><strong>泛指取默认解</strong>：只写「胡椒粉」的按白胡椒计（中式菜谱默认白胡椒）。</li>
+        <li><strong>极少数回退</strong>：「必备原料」里一个调料都没写的菜谱，才回退到「计算 / 操作」中再找一次，计入「推断」。</li>
+        <li><strong>什么算调料</strong>：咸、酸、甜、鲜、香、辣、油、酒类调味品 + 香辛料 + 葱姜蒜；淀粉、酵母等归「淀粉与膨松」；食材（鸡蛋、五花肉…）不计。</li>
+      </ul>
+    </details>
+  </section>
+
+  <section id="seasonings">
+    <h2>调料榜</h2>
+    <p class="lead">一道菜算一次；「提及次数」是原文里出现的总次数做参考。点击任意一行，看哪些菜用到它。</p>
+    <div class="toolbar">
+      <div class="seg" data-kind="seasoning">
+        <button data-mode="count" class="on">按菜谱数</button>
+        <button data-mode="mentions">按提及次数</button>
+      </div>
+      <div class="chips" id="chips-seasoning"></div>
+      <span class="grow"></span>
+      <input class="search" id="filter-seasoning" placeholder="过滤调料…">
+    </div>
+    <div class="rank" id="rank-seasoning"></div>
+    <div style="margin-top:10px"><button class="toggle-all" data-kind="seasoning">展开全部</button></div>
+    <div class="panel" id="detail-seasoning" style="margin-top:16px;display:none"></div>
+  </section>
+
+  <section id="tools">
+    <h2>厨具榜</h2>
+    <p class="lead">锅碗瓢盆也是战斗力。基础厨具同样被官方声明为「默认具备、不写」，标记为 <span class="tag b">默认装备</span>。</p>
+    <div class="toolbar">
+      <div class="seg" data-kind="tool">
+        <button data-mode="count" class="on">按菜谱数</button>
+        <button data-mode="mentions">按提及次数</button>
+      </div>
+      <div class="chips" id="chips-tool"></div>
+      <span class="grow"></span>
+      <input class="search" id="filter-tool" placeholder="过滤厨具…">
+    </div>
+    <div class="rank" id="rank-tool"></div>
+    <div style="margin-top:10px"><button class="toggle-all" data-kind="tool">展开全部</button></div>
+    <div class="panel" id="detail-tool" style="margin-top:16px;display:none"></div>
+  </section>
+
+  <section id="coverage">
+    <h2>按需采购：买几样能做多少菜</h2>
+    <p class="lead">假设你只有锅碗这些基础装备，按「补齐一道菜所需的全部调料」计算——每次买最能解锁新菜的那一样，看曲线能爬多高。长尾很长：最后 1% 的菜都靠冷门调料堆出来。</p>
+    <div class="two">
+      <div class="panel">
+        <h3>调料：每次买最划算的一样</h3>
+        <p class="hint">横轴＝累计买的调料样数（只画前 40 样），纵轴＝能完整做出来的菜谱数</p>
+        <div id="curve-seasoning"></div>
+        <div class="curve-tip" id="tip-seasoning"></div>
+      </div>
+      <div class="panel">
+        <h3>厨具：非基础厨具的解锁能力</h3>
+        <p class="hint">烤箱、高压锅、空气炸锅……买一件能多做几道菜</p>
+        <div id="curve-tool"></div>
+        <div class="curve-tip" id="tip-tool"></div>
+      </div>
+    </div>
+    <div class="panel" style="margin-top:14px">
+      <h3>最值得先买的 15 样调料</h3>
+      <p class="hint">按「补齐后新增可做菜谱数」排序，同时给出累计覆盖率</p>
+      <table id="buyTable"></table>
+    </div>
+  </section>
+
+  <section id="pantry">
+    <h2>对照官方《厨房准备》</h2>
+    <p class="lead">官方在 tips 里给了一份「建议常备」清单。把它和真实频次放在一起看，哪些是理论必需、哪些其实很少用。</p>
+    <div class="two">
+      <div class="panel">
+        <h3>官方推荐常备 vs 真实排名</h3>
+        <p class="hint">排名为该调料在全库的菜谱数位次（共 <span id="seasonTotal"></span> 种被统计到的调料）</p>
+        <div style="max-height:430px;overflow:auto"><table id="pantryTable"></table></div>
+      </div>
+      <div class="panel">
+        <h3>「默认装备」被提及得有多敷衍</h3>
+        <p class="hint">官方说这些默认有、不写进菜谱，所以数字低是正常的——这也能反过来验证口径</p>
+        <table id="baselineTable"></table>
+        <div class="hr"></div>
+        <h3>装备门槛最高的菜</h3>
+        <table id="heavyTable"></table>
+      </div>
+    </div>
+  </section>
+
+  <section id="explorer">
+    <h2>按菜查装备</h2>
+    <p class="lead">搜一道菜，看它到底要准备什么；点任意标签，反查还有哪些菜用到它。</p>
+    <div class="split">
+      <div class="panel">
+        <input class="search" id="dishSearch" placeholder="搜索菜名，如：红烧 / 蛋 / 汤" style="width:100%">
+        <div class="results" id="dishResults" style="margin-top:10px"></div>
+      </div>
+      <div class="panel" id="dishDetail">
+        <p class="dim">← 左边选一道菜</p>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <div class="wrap" id="foot"></div>
+</footer>
+
+<script id="payload" type="application/json">__DATA__</script>
+<script>
+(function(){
+  var D = JSON.parse(document.getElementById('payload').textContent);
+  var CAT_LABEL = {seasoning:'调料', tool:'厨具'};
+  var POS = {seasoning:{cls:'', color:'var(--season)'}, tool:{cls:'tool', color:'var(--tool)'}};
+
+  function el(t, cls, html){ var e=document.createElement(t); if(cls) e.className=cls; if(html!=null) e.innerHTML=html; return e; }
+  function esc(s){ return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c];}); }
+  function pct(a,b){ return b? (100*a/b) : 0; }
+  function fmt(n){ return n.toLocaleString('zh-CN'); }
+
+  var items = {seasoning: D.seasonings, tool: D.tools};
+  var byId = {};
+  items.seasoning.forEach(function(x){ byId['s:'+x.id]=x; });
+  items.tool.forEach(function(x){ byId['t:'+x.id]=x; });
+  var dishByIdx = D.dishes;
+
+  var STATE = {
+    seasoning:{mode:'count', cat:'全部', q:'', expanded:false},
+    tool:{mode:'count', cat:'全部', q:'', expanded:false}
+  };
+
+  // ---------- header meta ----------
+  (function(){
+    var m = D.meta, row = document.getElementById('metaRow');
+    [[D.dishes.length+' 篇菜谱',''],
+     ['数据源 HowToCook @'+m.sourceCommit,''],
+     ['生成于 '+m.generated,'']
+    ].forEach(function(p){ row.appendChild(el('span', null, esc(p[0]))); });
+  })();
+
+  // ---------- KPI ----------
+  (function(){
+    var s = D.stats, box = document.getElementById('kpis');
+    var cards = [
+      {n: s.dishCount, l:'篇菜谱', h:'覆盖 10 个品类'},
+      {n: s.seasoningKinds, l:'种调料', h:'平均每道菜 '+s.avgSeasonings+' 种（中位数 '+s.medianSeasonings+'）'},
+      {n: s.toolKinds, l:'种厨具', h:'平均每道菜 '+s.avgTools+' 件'},
+      {n: s.noSeasoningDishes, l:'道菜不需要调料', h:'水煮蛋、蒸米饭这类纯操作菜'},
+      {n: D.seasonings[0].count, l:'道菜用到「'+D.seasonings[0].name+'」', h:'覆盖率 '+pct(D.seasonings[0].count,s.dishCount).toFixed(0)+'%，第一名'},
+    ];
+    cards.forEach(function(c){
+      var d = el('div','card');
+      d.appendChild(el('div','n', fmt(c.n)));
+      d.appendChild(el('div','l', esc(c.l)));
+      d.appendChild(el('div','h', esc(c.h)));
+      box.appendChild(d);
+    });
+  })();
+
+  // ---------- 榜单 ----------
+  function catList(kind){
+    var set = {};
+    items[kind].forEach(function(x){ set[x.category]=1; });
+    return Object.keys(set);
+  }
+
+  function buildChips(kind){
+    var box = document.getElementById('chips-'+kind);
+    var cats = ['全部'].concat(catList(kind).sort());
+    cats.forEach(function(c){
+      var b = el('span','chip'+(kind==='tool'?' tool':'')+(STATE[kind].cat===c?' on':''), esc(c));
+      b.onclick = function(){ STATE[kind].cat = c; refreshChips(kind); renderRank(kind); };
+      box.appendChild(b);
+    });
+  }
+  function refreshChips(kind){
+    Array.prototype.forEach.call(document.getElementById('chips-'+kind).children, function(b){
+      b.classList.toggle('on', b.textContent === STATE[kind].cat);
+    });
+  }
+
+  function renderRank(kind){
+    var st = STATE[kind], box = document.getElementById('rank-'+kind);
+    var list = items[kind].filter(function(x){ return x.count>0 || x.mentions>0; });
+    if(st.cat!=='全部') list = list.filter(function(x){ return x.category===st.cat; });
+    if(st.q) list = list.filter(function(x){ return (x.name+' '+x.category).indexOf(st.q)>=0; });
+    list.sort(function(a,b){ return (b[st.mode]||0)-(a[st.mode]||0); });
+    var shown = st.expanded ? list : list.slice(0,30);
+    var max = Math.max(1, list.length? (list[0][st.mode]||0) : 1);
+    box.innerHTML='';
+    shown.forEach(function(x, i){
+      var r = el('div','row '+(kind==='tool'?'tool':''));
+      r.appendChild(el('div','i', String(i+1)));
+      var nm = el('div','nm');
+      nm.appendChild(el('b', null, esc(x.name)));
+      if(x.baseline) nm.appendChild(el('span','tag b','默认装备'));
+      if(x.pantry) nm.appendChild(el('span','tag p','官方常备'));
+      r.appendChild(nm);
+      var bar = el('div','bar'+(kind==='tool'?' t':''));
+      var fill = el('i'); fill.style.width = (100*x[st.mode]/max).toFixed(1)+'%';
+      bar.appendChild(fill); r.appendChild(bar);
+      var v = el('div','v');
+      v.innerHTML = '<b>'+x[st.mode]+'</b>' + (st.mode==='count' ? ' 道 · '+pct(x.count,D.dishes.length).toFixed(0)+'%' : ' 次');
+      r.appendChild(v);
+      r.onclick = function(){ showDetail(kind, x); };
+      box.appendChild(r);
+    });
+  }
+
+  function showDetail(kind, x){
+    var panel = document.getElementById('detail-'+kind);
+    panel.style.display='block';
+    var dishes = x.dishes.map(function(i){ return dishByIdx[i]; });
+    var html = '<h3>'+esc(x.name)+' <span class="tag">'+esc(x.category)+'</span></h3>'+
+      '<p class="hint">'+x.count+' 道菜谱用到它（占 '+pct(x.count,D.dishes.length).toFixed(1)+'%），原文共提及 '+x.mentions+' 次</p>'+
+      '<div class="dish-list">'+dishes.map(function(d){
+        return '<a href="#explorer" data-i="'+dishByIdx.indexOf(d)+'">'+esc(d.name)+'</a>';
+      }).join('')+'</div>';
+    panel.innerHTML = html;
+    Array.prototype.forEach.call(panel.querySelectorAll('.dish-list a'), function(a){
+      a.onclick = function(){ openDish(parseInt(a.dataset.i,10)); };
+    });
+    panel.scrollIntoView({behavior:'smooth', block:'nearest'});
+  }
+
+  ['seasoning','tool'].forEach(function(kind){
+    buildChips(kind);
+    var seg = document.querySelector('.seg[data-kind="'+kind+'"]');
+    Array.prototype.forEach.call(seg.children, function(b){
+      b.onclick = function(){
+        Array.prototype.forEach.call(seg.children, function(x){ x.classList.remove('on'); });
+        b.classList.add('on'); STATE[kind].mode = b.dataset.mode; renderRank(kind);
+      };
+    });
+    document.getElementById('filter-'+kind).oninput = function(e){
+      STATE[kind].q = e.target.value.trim(); renderRank(kind);
+    };
+    document.querySelector('.toggle-all[data-kind="'+kind+'"]').onclick = function(e){
+      STATE[kind].expanded = !STATE[kind].expanded;
+      e.target.textContent = STATE[kind].expanded ? '收起' : '展开全部';
+      renderRank(kind);
+    };
+    renderRank(kind);
+  });
+
+  // ---------- 覆盖曲线 ----------
+  function drawCurve(kind, hostId, tipId){
+    var all = kind==='seasoning' ? D.stats.seasoningCoverage : D.stats.toolCoverage;
+    var LIMIT = 40;
+    var full = all.length-1;
+    var curve = all.slice(0, LIMIT+1);
+    var host = document.getElementById(hostId);
+    var W=520, H=200, pad={l:34,r:10,t:12,b:26};
+    var n = Math.max(1, curve.length-1);
+    var maxY = D.dishes.length;
+    function X(i){ return pad.l + (W-pad.l-pad.r)*i/n; }
+    function Y(v){ return pad.t + (H-pad.t-pad.b)*(1 - v/maxY); }
+    var pts = curve.map(function(p,i){ return X(i)+','+Y(p.covered); }).join(' ');
+    var area = 'M'+X(0)+','+Y(0)+' L'+pts.replace(/ /g,' L')+' L'+X(curve.length-1)+','+Y(0)+' Z';
+    var ys = [0,0.25,0.5,0.75,1];
+    var grid = ys.map(function(f){
+      var v = Math.round(maxY*f);
+      return '<line x1="'+pad.l+'" x2="'+(W-pad.r)+'" y1="'+Y(maxY*f)+'" y2="'+Y(maxY*f)+'" stroke="#26313c"/>'+
+             '<text x="'+(pad.l-6)+'" y="'+(Y(maxY*f)+4)+'" fill="#61707f" font-size="10" text-anchor="end">'+v+'</text>';
+    }).join('');
+    var color = kind==='seasoning' ? '#ff8a4c' : '#49c3ff';
+    var dots = curve.filter(function(p,i){ return i>0 && i%10===0; }).map(function(p){
+      return '<circle cx="'+X(p.step)+'" cy="'+Y(p.covered)+'" r="2.5" fill="'+color+'"/>'+
+             '<text x="'+X(p.step)+'" y="'+(H-8)+'" fill="#61707f" font-size="10" text-anchor="middle">'+p.step+'</text>';
+    }).join('');
+    host.innerHTML = '<svg class="curve" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="xMidYMid meet">'+
+      grid + '<path d="'+area+'" fill="'+color+'" opacity="0.12"/>'+
+      '<polyline points="'+pts+'" fill="none" stroke="'+color+'" stroke-width="2"/>'+
+      '<circle cx="'+X(curve.length-1)+'" cy="'+Y(curve[curve.length-1].covered)+'" r="3.5" fill="'+color+'"/>'+
+      dots + '</svg>';
+    var at40 = curve[curve.length-1];
+    var last = all[full];
+    var marks = [10,20,40].filter(function(k){ return k<all.length; }).map(function(k){
+      return k+' 样 '+all[k].covered+' 道（'+pct(all[k].covered,D.dishes.length).toFixed(0)+'%）';
+    }).join(' · ');
+    document.getElementById(tipId).innerHTML = marks +
+      '<br>买齐全部 '+last.step+' 样可做 '+last.covered+' 道（'+pct(last.covered,D.dishes.length).toFixed(1)+'%）；此处仅展示前 '+at40.step+' 样。';
+  }
+  drawCurve('seasoning','curve-seasoning','tip-seasoning');
+  drawCurve('tool','curve-tool','tip-tool');
+
+  // 采购表
+  (function(){
+    var rows = D.stats.seasoningCoverage.filter(function(r){ return r.step>0; }).slice(0,15);
+    var html = '<thead><tr><th class="num">顺序</th><th>调料</th><th class="num">新增可做</th><th class="num">累计可做</th><th class="num">覆盖率</th></tr></thead><tbody>';
+    rows.forEach(function(r){
+      html += '<tr><td class="num">'+r.step+'</td><td>'+esc(r.name)+'</td><td class="num">+'+r.gain+'</td>'+
+        '<td class="num">'+r.covered+'</td><td class="num">'+pct(r.covered,D.dishes.length).toFixed(1)+'%</td></tr>';
+    });
+    document.getElementById('buyTable').innerHTML = html+'</tbody>';
+  })();
+
+  // ---------- 对照官方 ----------
+  (function(){
+    var rankMap = {};
+    D.seasonings.forEach(function(x,i){ rankMap[x.id] = i+1; });
+    document.getElementById('seasonTotal').textContent = D.stats.seasoningKinds;
+    var pantry = D.seasonings.filter(function(x){ return x.pantry; });
+    pantry.sort(function(a,b){ return (a.count>0?0:1)-(b.count>0?0:1) || rankMap[a.id]-rankMap[b.id]; });
+    var html = '<thead><tr><th class="num">排名</th><th>调料</th><th class="num">菜谱数</th><th class="num">覆盖率</th></tr></thead><tbody>';
+    pantry.forEach(function(x){
+      html += '<tr><td class="num">'+(x.count>0?('#'+rankMap[x.id]):'—')+'</td><td>'+esc(x.name)+'</td>'+
+        '<td class="num">'+x.count+'</td><td class="num">'+pct(x.count,D.dishes.length).toFixed(0)+'%</td></tr>';
+    });
+    document.getElementById('pantryTable').innerHTML = html+'</tbody>';
+
+    var bl = D.tools.filter(function(x){ return x.baseline; }).concat(D.seasonings.filter(function(x){ return x.baseline; }));
+    bl.sort(function(a,b){ return b.count-a.count; });
+    var h2 = '<thead><tr><th>物品</th><th class="num">被明确写进菜谱</th></tr></thead><tbody>';
+    bl.forEach(function(x){
+      h2 += '<tr><td>'+esc(x.name)+'</td><td class="num">'+x.count+' 道</td></tr>';
+    });
+    document.getElementById('baselineTable').innerHTML = h2+'</tbody>';
+
+    var heavy = D.stats.toolHeavy.slice(0,8);
+    var h3 = '<thead><tr><th>菜谱</th><th class="num">厨具</th></tr></thead><tbody>';
+    heavy.forEach(function(x){
+      h3 += '<tr><td>'+esc(x.name)+'</td><td class="num">'+x.n+' 件</td></tr>';
+    });
+    document.getElementById('heavyTable').innerHTML = h3+'</tbody>';
+  })();
+
+  // ---------- 按菜查 ----------
+  var searchBox = document.getElementById('dishSearch');
+  var results = document.getElementById('dishResults');
+  var detail = document.getElementById('dishDetail');
+
+  function renderDishList(q){
+    var list = D.dishes.map(function(d,i){ return {d:d,i:i}; });
+    if(q) list = list.filter(function(x){ return x.d.name.indexOf(q)>=0; });
+    list = list.slice(0,120);
+    results.innerHTML='';
+    if(!list.length){ results.innerHTML = '<p class="dim" style="padding:10px">没找到</p>'; return; }
+    list.forEach(function(x){
+      var b = el('button', null, esc(x.d.name)+'<span class="c">'+esc(x.d.category)+' · '+x.d.seasonings.length+' 调料</span>');
+      b.onclick = function(){ openDish(x.i); };
+      results.appendChild(b);
+    });
+  }
+
+  function openDish(i){
+    var d = D.dishes[i];
+    var url = 'https://github.com/Anduin2017/HowToCook/blob/master/' + d.path.split('/').map(encodeURIComponent).join('/');
+    var html = '<h3>'+esc(d.name)+'</h3>';
+    html += '<p class="hint">'+esc(d.category)+' · 难度 '+'★'.repeat(d.difficulty||0)+' · '+
+      (d.calories? d.calories+' 大卡':'卡路里未标注')+' · <a href="'+url+'" target="_blank" rel="noopener">看原菜谱 ↗</a></p>';
+    html += '<div class="muted" style="font-size:12px;margin-top:10px">调料 '+d.seasonings.length+' 种'+(d.inferred?'（部分来自正文推断）':'')+'</div><div class="kv">';
+    if(!d.seasonings.length) html += '<span class="dim">无</span>';
+    d.seasonings.forEach(function(id){ var x=byId['s:'+id]; if(x) html += '<span class="s" data-k="s" data-id="'+id+'">'+esc(x.name)+'</span>'; });
+    html += '</div><div class="muted" style="font-size:12px">厨具 '+d.tools.length+' 件</div><div class="kv">';
+    if(!d.tools.length) html += '<span class="dim">无（只用基础装备）</span>';
+    d.tools.forEach(function(id){ var x=byId['t:'+id]; if(x) html += '<span class="t" data-k="t" data-id="'+id+'">'+esc(x.name)+'</span>'; });
+    html += '</div>';
+    detail.innerHTML = html;
+    document.getElementById('dishSearch').value = d.name;
+    Array.prototype.forEach.call(detail.querySelectorAll('.kv span[data-id]'), function(s){
+      s.onclick = function(){
+        var item = byId[s.dataset.k+':'+s.dataset.id];
+        if(!item) return;
+        var dishes = item.dishes.map(function(j){ return D.dishes[j]; });
+        detail.innerHTML = '<h3>'+esc(item.name)+' <span class="tag">'+esc(item.category)+'</span></h3>'+
+          '<p class="hint">'+item.count+' 道菜谱用到它 · 原文提及 '+item.mentions+' 次</p><div class="dish-list">'+
+          dishes.map(function(x){ return '<a href="#" data-n="'+esc(x.name)+'">'+esc(x.name)+'</a>'; }).join('')+'</div>';
+        Array.prototype.forEach.call(detail.querySelectorAll('.dish-list a'), function(a){
+          a.onclick = function(ev){
+            ev.preventDefault();
+            var idx = D.dishes.findIndex(function(x){ return x.name===a.dataset.n; });
+            if(idx>=0) openDish(idx);
+          };
+        });
+      };
+    });
+    detail.scrollIntoView({behavior:'smooth', block:'nearest'});
+  }
+  searchBox.oninput = function(e){ renderDishList(e.target.value.trim()); };
+  renderDishList('');
+
+  // ---------- footer ----------
+  document.getElementById('foot').innerHTML =
+    '数据来自 <a href="'+D.meta.source+'" target="_blank" rel="noopener">Anduin2017/HowToCook</a>（commit '+D.meta.sourceCommit+'）· '+
+    '生成时间 '+esc(D.meta.generated)+' · 本站代码 <a href="https://github.com/endlesswxk/howtocook-kitchen-radar" target="_blank" rel="noopener">endlesswxk/howtocook-kitchen-radar</a>（MIT）· '+
+    '<a href="data.json" target="_blank" rel="noopener">下载原始统计 JSON</a><br>'+
+    '统计结果为衍生数据，遵循上游 Unlicense / CC 授权。口径有争议、别名漏了、想加品类？欢迎提 Issue / PR。';
+})();
+</script>
+</body>
+</html>

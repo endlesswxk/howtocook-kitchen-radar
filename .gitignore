@@ -1,0 +1,15 @@
+# 上游仓库缓存
+.cache/
+
+# Python
+__pycache__/
+*.pyc
+
+# 质检临时产物
+data/audit.txt
+data/_nums.txt
+data/noseason.txt
+
+# 系统
+.DS_Store
+Thumbs.db
