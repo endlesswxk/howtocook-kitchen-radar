@@ -3,6 +3,7 @@
 把 [HowToCook](https://github.com/Anduin2017/HowToCook) 全部菜谱里的**调料**和**厨具**拆出来，统计各自的使用频次，并回答一个更实用的问题：**先买哪几样，就能做出最多的菜。**
 
 > 在线站点：<https://endlesswxk.github.io/howtocook-kitchen-radar/>
+> 上游 HowToCook：<https://github.com/Anduin2017/HowToCook> · 在线阅读：<https://howtocook.aiursoft.com/>
 > 这是 HowToCook 的衍生作品：不改动上游菜谱，只做统计与可视化。
 
 ---
